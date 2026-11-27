@@ -2,18 +2,19 @@ package cn.taketoday.benchmark.model;
 
 import java.util.Objects;
 
-import cn.taketoday.jdbc.persistence.Id;
-import cn.taketoday.jdbc.persistence.Table;
+import infra.persistence.Id;
+import infra.persistence.Table;
 
 @Table("fortune")
-public class Fortune {
+public class Fortune implements Comparable<Fortune> {
 
   @Id
   private Integer id;
 
   private String message;
 
-  public Fortune() { }
+  public Fortune() {
+  }
 
   public Fortune(Integer id, String message) {
     this.id = id;
@@ -49,6 +50,11 @@ public class Fortune {
   @Override
   public int hashCode() {
     return Objects.hash(id, message);
+  }
+
+  @Override
+  public int compareTo(final Fortune other) {
+    return message.compareTo(other.message);
   }
 
 }

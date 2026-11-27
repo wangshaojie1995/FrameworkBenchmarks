@@ -1,1 +1,2 @@
-gunicorn==20.1.0
+-r requirements-uvicorn.txt
+gunicorn==23.0.0

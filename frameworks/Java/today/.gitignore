@@ -7,3 +7,5 @@ build
 .idea
 today.properties
 gradle
+gradlew
+gradlew.bat

@@ -1,11 +1,12 @@
-FROM gradle:8.6.0-jdk17 as build
-COPY --chown=gradle:gradle . /home/gradle/src
-WORKDIR /home/gradle/src
-RUN gradle installInfraDist --no-daemon
+FROM gradle:9.3.1-jdk25 as build
+COPY --chown=gradle:gradle . /infra-src
+WORKDIR /infra-src
+RUN gradle installDist --no-daemon
 
-FROM openjdk:21
+FROM bellsoft/liberica-openjre-debian:25.0.2
+RUN apt install findutils
 WORKDIR /today
-COPY --from=build /home/gradle/src/build/install/today-infra-app/ ./
+COPY --from=build /infra-src/build/install/today/ ./
 
 EXPOSE 8080
 ENTRYPOINT "./bin/today"

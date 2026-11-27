@@ -1,5 +1,8 @@
 {
   "framework": "today",
+  "maintainers": [
+    "TAKETODAY"
+  ],
   "tests": [
     {
       "default": {
@@ -9,6 +12,7 @@
         "query_url": "/queries?queries=",
         "fortune_url": "/fortunes",
         "update_url": "/updates?queries=",
+        "cached_query_url": "/cached-queries?count=",
         "port": 8080,
         "approach": "Realistic",
         "classification": "Fullstack",
@@ -21,9 +25,10 @@
         "webserver": "None",
         "os": "Linux",
         "database_os": "Linux",
-        "display_name": "Today",
+        "display_name": "TODAY",
         "notes": "",
-        "versus": "None"
+        "versus": "None",
+        "tags": []
       }
     }
   ]

@@ -2,23 +2,26 @@ package cn.taketoday.benchmark;
 
 import java.time.ZonedDateTime;
 
-import javax.sql.DataSource;
-
-import cn.taketoday.beans.factory.annotation.DisableAllDependencyInjection;
-import cn.taketoday.beans.factory.config.BeanDefinition;
-import cn.taketoday.context.annotation.Configuration;
-import cn.taketoday.context.annotation.Role;
-import cn.taketoday.framework.web.netty.NettyRequestConfig;
-import cn.taketoday.framework.web.netty.SendErrorHandler;
-import cn.taketoday.jdbc.RepositoryManager;
-import cn.taketoday.jdbc.persistence.EntityManager;
-import cn.taketoday.stereotype.Component;
-import io.netty.handler.codec.http.DefaultHttpHeadersFactory;
+import infra.beans.factory.annotation.DisableAllDependencyInjection;
+import infra.beans.factory.config.BeanDefinition;
+import infra.context.annotation.Configuration;
+import infra.context.annotation.Role;
+import infra.stereotype.Component;
+import infra.web.server.WebServerFactoryCustomizer;
+import infra.web.server.netty.NettyWebServerFactory;
+import infra.web.server.netty.config.NettyRequestConfigCustomizer;
+import io.netty.channel.IoHandlerFactory;
+import io.netty.channel.MultiThreadIoEventLoopGroup;
+import io.netty.channel.epoll.Epoll;
+import io.netty.channel.uring.IoUring;
+import io.netty.channel.uring.IoUringIoHandler;
+import io.netty.channel.uring.IoUringServerSocketChannel;
+import io.netty.handler.codec.http.DefaultHttpHeaders;
 import io.netty.handler.codec.http.HttpHeaders;
 import io.netty.handler.codec.http.HttpHeadersFactory;
-import io.netty.handler.codec.http.multipart.DefaultHttpDataFactory;
+import io.netty.util.concurrent.DefaultThreadFactory;
 
-import static cn.taketoday.http.HttpHeaders.DATE_FORMATTER;
+import static infra.http.HttpHeaders.DATE_FORMATTER;
 
 /**
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
@@ -29,42 +32,54 @@ import static cn.taketoday.http.HttpHeaders.DATE_FORMATTER;
 @Configuration(proxyBeanMethods = false)
 class AppConfig {
 
-  private static final DefaultHttpHeadersFactory headersFactory = DefaultHttpHeadersFactory.headersFactory();
-
   @Component
-  static RepositoryManager repositoryManager(DataSource dataSource) {
-    return new RepositoryManager(dataSource);
-  }
+  public static WebServerFactoryCustomizer<NettyWebServerFactory> factoryWebServerFactoryCustomizer() {
+    return factory -> {
+      if (IoUring.isAvailable()) {
+        factory.setSocketChannel(IoUringServerSocketChannel.class);
 
-  @Component
-  static EntityManager entityManager(RepositoryManager repositoryManager) {
-    return repositoryManager.getEntityManager();
+        IoHandlerFactory ioHandlerFactory = IoUringIoHandler.newFactory();
+        if (factory.getAcceptorGroup() == null) {
+          factory.setAcceptorGroup(new MultiThreadIoEventLoopGroup(factory.getAcceptorThreadCount(),
+                  new DefaultThreadFactory("uring-acceptor"), ioHandlerFactory));
+        }
+        if (factory.getWorkerGroup() == null) {
+          factory.setWorkerGroup(new MultiThreadIoEventLoopGroup(
+                  factory.getWorkThreadCount(), new DefaultThreadFactory("uring-workers"), ioHandlerFactory));
+        }
+      }
+
+      System.out.println("IoUring: " + IoUring.isAvailable());
+      System.out.println("Epoll: " + Epoll.isAvailable());
+    };
   }
 
   @Component
   @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
-  static NettyRequestConfig nettyRequestConfig(SendErrorHandler sendErrorHandler) {
-    var factory = new DefaultHttpDataFactory(false);
-    return NettyRequestConfig.forBuilder()
-            .httpDataFactory(factory)
-            .sendErrorHandler(sendErrorHandler)
-            .headersFactory(new HttpHeadersFactory() {
+  static NettyRequestConfigCustomizer nettyRequestConfigCustomizer() {
+    return builder -> builder.headersFactory(new HttpHeadersFactory() {
 
-              @Override
-              public HttpHeaders newHeaders() {
-                HttpHeaders headers = headersFactory.newHeaders();
-                headers.set("Server", "TODAY");
-                headers.set("Date", DATE_FORMATTER.format(ZonedDateTime.now()));
-                return headers;
-              }
+      @Override
+      public HttpHeaders newHeaders() {
+        HttpHeaders headers = new ResponseHeaders();
+        headers.set("Server", "TODAY");
+        headers.set("Date", DATE_FORMATTER.format(ZonedDateTime.now()));
+        return headers;
+      }
 
-              @Override
-              public HttpHeaders newEmptyHeaders() {
-                return headersFactory.newEmptyHeaders();
-              }
-            })
-            .secure(false)
-            .build();
+      @Override
+      public HttpHeaders newEmptyHeaders() {
+        return new ResponseHeaders();
+      }
+    });
+  }
+
+  static class ResponseHeaders extends DefaultHttpHeaders {
+
+    public ResponseHeaders() {
+      super(name -> { }, v -> { });
+    }
+
   }
 
 }
